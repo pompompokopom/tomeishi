@@ -4,6 +4,7 @@
 use crate::lang::pick;
 use crate::tr;
 use super::secrets::{breaks, secret_findings};
+use super::size::{limit, FILE_MARK, RULE as SIZE_RULE};
 use super::skips::find_skips;
 use super::types::{dedent, split_lines, squash, Finding};
 use crate::engine::py_names::{constant_text, is_dynamic_import, Names};
@@ -11,9 +12,6 @@ use crate::engine::py_parse::parse;
 use crate::engine::py_tree::{stores, walk, Def, Expr, Kind, Node, Pair, Span, Stmt, StmtKind, Tree};
 use crate::rx;
 use std::collections::{HashMap, HashSet};
-
-const MAX_FILE_LINES: usize = 300;
-const MAX_FUNC_LINES: usize = 50;
 
 rx! {
     // 正当な用途もあるため、確認だけを求める API
@@ -213,9 +211,10 @@ impl<'a> Auditor<'a> {
             let mark = format!("{scope}|{}", squash(&marks));
             self.findings.push(Finding { rule: "PY-STUB-01", detail: format!("{}()", def.name), line, end_line, mark, size: 0, context: context.clone() });
         }
-        if self.whole_file && size > MAX_FUNC_LINES {
-            let detail = tr!("関数 {}() が{MAX_FUNC_LINES}行を超過", "function {}() is over {MAX_FUNC_LINES} lines", def.name);
-            self.findings.push(Finding { rule: "GEN-SIZE-01", line, end_line, mark: format!("{scope}|size:{}", def.name), detail, size, context });
+        if self.whole_file {
+            let mark = format!("{scope}|size:{}", def.name);
+            let detail = tr!("関数 {}() が{}行を超過", "function {}() is over {} lines", def.name, limit(&mark));
+            self.findings.push(Finding { rule: SIZE_RULE, line, end_line, mark, detail, size, context });
         }
     }
 
@@ -273,24 +272,29 @@ pub fn text_findings(content: &str) -> Vec<Finding> {
 
 /// Python の内容を監査する。断片が構文として読めないときは、文字列検索で代用する。
 pub fn audit_python(content: &str, whole_file: bool, stubs_allowed: bool) -> Vec<Finding> {
-    let parsed = if whole_file { parse(content) } else { parse(&dedent(content)) };
-    let Some(tree) = parsed else {
+    let Some(mut found) = audit_tree(content, whole_file, stubs_allowed) else {
         let mut found = text_findings(content);
         if whole_file {
             found.push(Finding { rule: "PY-SYNTAX-01", detail: tr!("構文を読めません", "cannot parse"), line: 1, end_line: 1, mark: "syntax".into(), ..Finding::default() });
         }
         return found;
     };
+    found.retain(|f| f.rule != SIZE_RULE || f.size > limit(&f.mark));
+    found
+}
+
+/// 構文木で調べる。行数は、上限以下のものも含めて返す。
+pub fn audit_tree(content: &str, whole_file: bool, stubs_allowed: bool) -> Option<Vec<Finding>> {
+    let tree = if whole_file { parse(content) } else { parse(&dedent(content)) }?;
     let nodes = walk(&tree.body);
     let mut auditor = Auditor::new(&tree, &nodes, whole_file, stubs_allowed);
     tree.body.iter().for_each(|s| auditor.visit(Node::Stmt(s), "", false));
     let skips = find_skips(&tree, &nodes, &auditor.names, &auditor.stores);
     let mut found = auditor.findings;
     found.extend(skips);
-    let lines = split_lines(content).len();
-    if whole_file && lines > MAX_FILE_LINES {
-        let detail = tr!("ファイルが{MAX_FILE_LINES}行を超過", "the file is over {MAX_FILE_LINES} lines");
-        found.push(Finding { rule: "GEN-SIZE-01", detail, line: 1, end_line: 1, mark: "file-size".into(), size: lines, ..Finding::default() });
+    if whole_file {
+        let detail = tr!("ファイルが{}行を超過", "the file is over {} lines", limit(FILE_MARK));
+        found.push(Finding { rule: SIZE_RULE, detail, line: 1, end_line: 1, mark: FILE_MARK.into(), size: split_lines(content).len(), ..Finding::default() });
     }
-    found
+    Some(found)
 }

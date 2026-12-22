@@ -5,6 +5,7 @@ mod edit;
 mod handlers;
 mod python;
 mod secrets;
+pub mod size;
 mod skips;
 pub mod types;
 pub mod weaken;

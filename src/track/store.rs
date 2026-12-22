@@ -9,6 +9,7 @@
 
 use crate::tr;
 use super::files::{lock, open_lock, write_whole};
+use crate::audit::size::{known_sizes, Known};
 use crate::audit::types::{new_findings, Finding};
 use crate::audit::weaken::weakened;
 use crate::audit::{all_findings, is_audited_ext, is_code_ext, suffix};
@@ -211,6 +212,10 @@ impl Store {
         let mut checked = if after.is_none() { !is_oversized(path) } else { before.is_some() };
         if let (Some(new), Some(old)) = (after.as_ref(), before) {
             budget::start();
+            let sizes = format!("sizes:{path}");
+            if self.get(&sizes).is_none() {
+                self.put(&sizes, serde_json::to_string(&known_sizes(path, old)).unwrap_or_default());
+            }
             let (was, found) = (all_findings(path, old), all_findings(path, new));
             checked = !budget::exceeded(); // 調べきれなければ、未検査として知らせる
             let broken: Vec<Finding> = found.iter().filter(|f| f.rule == "PY-SYNTAX-01").cloned().collect();
@@ -268,12 +273,17 @@ impl Store {
         found
     }
 
+    /// 作業を始めたときの、ファイルと関数の行数。
+    pub fn sizes_at_start(&self, path: &str) -> Known {
+        self.get(&format!("sizes:{path}")).and_then(|t| serde_json::from_str(t).ok()).flatten()
+    }
+
     /// 検証が終わった変更を忘れる（同じ指摘を次のターンへ持ち越さない）。
     pub fn reset_turn(&mut self) {
         self.data.touched.clear();
         self.data.contrib.clear();
         self.data.foreign.clear();
-        self.data.meta.retain(|k, _| !k.starts_with("note:"));
+        self.data.meta.retain(|k, _| !k.starts_with("note:") && !k.starts_with("sizes:"));
         self.forget_denials();
     }
 

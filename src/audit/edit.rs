@@ -4,6 +4,7 @@
 use crate::tr;
 use super::python::{audit_python, text_findings};
 use super::weaken::weakened;
+use super::size::{self, is_new, known_sizes};
 use super::types::{new_findings, rule, Finding};
 use super::{cell_findings, code_ext, collect_findings, is_python, source_text};
 use crate::common::{join_cwd, Decision, GateResult};
@@ -67,6 +68,15 @@ fn code_mark(finding: &Finding) -> &str {
 
 /// (増えた指摘, 編集後のすべての指摘) を返す。
 fn compare(path: &str, before: &str, after: &str, is_write: bool, pieces: &[String]) -> (Vec<Finding>, Vec<Finding>) {
+    let (mut added, all) = increase(path, before, after, is_write, pieces);
+    if added.iter().any(|f| f.rule == size::RULE) {
+        let known = known_sizes(path, before);
+        added.retain(|f| is_new(f, &known));
+    }
+    (added, all)
+}
+
+fn increase(path: &str, before: &str, after: &str, is_write: bool, pieces: &[String]) -> (Vec<Finding>, Vec<Finding>) {
     let (mut old, mut new) = (collect_findings(path, before, true), collect_findings(path, after, true));
     let broken = new.iter().any(|f| f.rule == "PY-SYNTAX-01");
     if !broken || is_write || !is_python(&code_ext(path, after)) {

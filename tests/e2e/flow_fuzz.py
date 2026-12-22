@@ -17,7 +17,8 @@ import flow_rs as f
 
 audit, CODE = f.audit, f.audit.CODE
 SMALL = "x = 1\n"
-PY = [SMALL, CODE["except_pass"], "def f(:\n", "y = 'https://api.example-service.com/v1'\n", "z = 1\n" * 310, "z = 1\n" * 330,
+# 行数の上限は両版で仕様が違うため、超えない長さにする（flow_rs.py の shrink で確かめる）
+PY = [SMALL, CODE["except_pass"], "def f(:\n", "y = 'https://api.example-service.com/v1'\n", "z = 1\n" * 20, "z = 1\n" * 30,
       CODE["except_pass"] * 2, "def test_a():\n    assert True\n", f.watch.EVIL]
 JS = ["let a = 1;\n", CODE["empty_catch"], "it.skip('a', () => {});\n"]
 NAMES = {"a.py": PY, "b.py": PY, "sub/c.py": PY, "test_a.py": PY, "d.js": JS, "n.txt": ["memo\n", "k='ghp_" + "a1B2" * 9 + "'\n"],

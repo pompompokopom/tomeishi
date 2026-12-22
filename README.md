@@ -95,7 +95,7 @@ The approval stops working when the code it covers changes. Some rules, such as 
 - It cannot tell when code only fits the expected test values. Hidden tests, run where the agent cannot see them, are needed for that.
 - If the program itself is replaced, its checks stop working. Install it where only an administrator can write.
 - Codex and Antigravity document cases where a failed hook does not stop the operation. The examples cover a missing program, but not every failure.
-- Some rules are strict and cannot be configured yet, such as 300 lines per file and 50 per function for Python.
+- Some limits cannot be configured yet, such as 300 lines per file and 50 per function for Python. They block only new files and functions. Existing ones are never blocked for size; you are told at the end of the turn if a file grew by 100 lines or more, or a function by 30 or more, and it is over the limit.
 
 ## Similar tools
 

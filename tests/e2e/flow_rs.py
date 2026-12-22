@@ -116,7 +116,59 @@ def bad_input() -> str:
     return "; ".join(wrong)
 
 
-SWAPPED = {"storage": storage, "lost_post": lost_post, "locked_post": locked_post}
+def body(name: str, lines: int) -> str:
+    """指定した行数の関数。"""
+    return f"def {name}():\n" + "    x = 1\n" * (lines - 1)
+
+
+def shrink() -> str:
+    """行数で止めるのは新しいものだけ。前からあるものは、大きく増えたときに知らせる（Python 版とは違う仕様）。"""
+    line = "x = 1\n"
+    def after(name: str, *steps: str, **files: str) -> tuple[int, str]:
+        s = flow.repo(name, **files)
+        for text in steps:
+            s.shell("a.py", text)
+        return s.stop()
+    def before_edit(name: str, new: str, **files: str) -> tuple[int, str]:
+        s = flow.repo(name, **files)
+        return s.pre("Write", {"file_path": str(s.root / "a.py"), "content": new})
+    quiet = after("small", line * 355, a__py=line * 350)
+    return "; ".join(filter(None, (
+        flow.expect(quiet, 0), "増えた" if "大きく増えた" in quiet[1] else "",
+        flow.expect(after("jump", line * 450, a__py=line * 350), 0, "大きく増えた"),
+        flow.expect(after("over", line * 301, a__py=line * 299), 0),
+        flow.expect(after("steps", line * 100, line * 250, line * 320), 2, "GEN-SIZE-01"),
+        flow.expect(after("func", body("f", 60) + body("g", 60), a__py=body("f", 45)), 2, "g()"),
+        flow.expect(before_edit("p1", line * 301), 2, "GEN-SIZE-01"),
+        flow.expect(before_edit("p2", line * 500, a__py=line * 299), 0),
+        flow.expect(before_edit("p3", body("f", 80), a__py=body("f", 45)), 0),
+        flow.expect(before_edit("p4", body("f", 45) + body("g", 51), a__py=body("f", 45)), 2, "g()"))))
+
+
+def edit_reports_only_new() -> None:
+    """既存の問題には反応せず、増えた問題だけを止める（行数は、新しいものだけを止める）。"""
+    s = audit.Session()
+    page = s.write("p.html", audit.CODE["cdn"] + "<p>a</p>\n")
+    edit = {"file_path": str(page), "old_string": "<p>a</p>", "new_string": "<p>b</p>"}
+    assert s.pre("Edit", edit)[0] == 0, "既存の CDN に反応した"
+    code, out = s.pre("Edit", {**edit, "new_string": audit.CODE["cdn"]})
+    assert code == 2 and "WEB-CDN-01" in out and "→" in out, out
+    moved = {"file_path": str(page), "content": "<p>a</p>\n\n" + audit.CODE["cdn"]}
+    assert s.pre("Write", moved)[0] == 0, "行の移動に反応した"
+    code_file = s.write("m.py", "import logging\ntry:\n    f()\nexcept Exception:\n    logging.exception('x')\n    v = 0\n")
+    code, out = s.pre("Edit", {"file_path": str(code_file), "old_string": "    logging.exception('x')\n", "new_string": ""})
+    assert code == 2 and "PY-EXC-01" in out, f"ログ行の削除による握りつぶしを見逃した: {out}"
+    partial = s.write("n.py", "def f(a):\n    return a\n")
+    assert s.pre("Edit", {"file_path": str(partial), "old_string": "def f(a):", "new_string": "def g(a):\n    \"\"\"x\"\"\"\n    return 1\n\n\ndef f(a):"})[0] == 0
+    big = s.write("big.py", "x = 1\n" * 400)
+    assert s.pre("Edit", {"file_path": str(big), "old_string": "x = 1\n", "new_string": "x = 2\n"})[0] == 0
+    assert s.pre("Edit", {"file_path": str(big), "old_string": "x = 1\n", "new_string": "x = 2\ny = 1\n"})[0] == 0, "前からあるファイルを行数で止めた"
+    crlf = s.root / "c.py"
+    crlf.write_bytes(b"a = 1\r\nb = 2\r\n")
+    assert s.pre("Edit", {"file_path": str(crlf), "old_string": "a = 1\nb = 2\n", "new_string": "a = 3\n"})[0] == 0
+
+
+SWAPPED = {"test_edit_reports_only_new": edit_reports_only_new, "shrink": shrink, "storage": storage, "lost_post": lost_post, "locked_post": locked_post}
 # Python の内部関数を直接呼ぶもの。Rust 版は単体テストで同じ内容を確かめる
 INTERNAL = {"watchdog", "nearest", "related", "watch_git_file", "test_audit_cases"}
 

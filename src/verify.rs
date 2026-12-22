@@ -8,6 +8,7 @@
 use crate::lang::pick;
 use crate::tr;
 use crate::audit::all_findings;
+use crate::audit::size::{grown, is_new};
 use crate::audit::weaken::breaks_cage;
 use crate::auto::sha256_hex;
 use crate::checks::check_files;
@@ -39,9 +40,9 @@ struct Collected {
     settled: Option<Settled>,
 }
 
-/// AI の操作で増え、いまも残っている指摘だけを、修正案付きで返す。
-fn audit_touched(store: &Store, files: &[String]) -> Vec<String> {
-    let mut errors = Vec::new();
+/// AI の操作で増え、いまも残っている指摘だけを、修正案付きで返す。2つ目は、止めずに知らせるもの。
+fn audit_touched(store: &Store, files: &[String]) -> (Vec<String>, Vec<String>) {
+    let (mut errors, mut notes) = (Vec::new(), Vec::new());
     for path in files {
         errors.extend(breaks_cage(path));
         let Some(content) = read_code(path) else { continue };
@@ -50,12 +51,15 @@ fn audit_touched(store: &Store, files: &[String]) -> Vec<String> {
         if budget::exceeded() {
             errors.push(tr!("GATE-01 {path}: 検査が時間内に終わらない → ファイルを分ける", "GATE-01 {path}: The check did not finish in time → Split the file"));
         }
-        for (finding, number) in settle(&store.session, path, &content, store.remaining(path, &everything), &everything) {
+        let known = store.sizes_at_start(path);
+        let (new, old): (Vec<_>, Vec<_>) = store.remaining(path, &everything).into_iter().partition(|f| is_new(f, &known));
+        notes.extend(old.iter().filter_map(|f| grown(path, f, &known)));
+        for (finding, number) in settle(&store.session, path, &content, new, &everything) {
             let note = number.map(|n| tr!("（免除には、ユーザーが入力欄の先頭に [Allow {n}] と書く承認が必要）", " (To exempt it, the user must start a message with [Allow {n}])")).unwrap_or_default();
             errors.push(finding.describe(path) + &note);
         }
     }
-    errors
+    (errors, notes)
 }
 
 fn collect(store: &mut Store, cwd: &str) -> Collected {
@@ -72,7 +76,9 @@ fn collect(store: &mut Store, cwd: &str) -> Collected {
     }
     let touched = store.touched();
     found.files = touched.iter().map(|t| t.0.clone()).filter(|p| Path::new(p).is_file()).collect();
-    found.errors = audit_touched(store, &found.files);
+    let (errors, grown) = audit_touched(store, &found.files);
+    found.errors = errors;
+    found.notes.extend(grown);
     found.notes.extend(touched.iter().filter(|t| !t.1).map(|t| tr!("{}: 内容を確認できず、差分は未検査", "{}: could not be read, so its changes were not checked", file_name(&t.0))));
     let others: Vec<String> = store.foreign().into_iter().filter(|p| !touched.iter().any(|t| t.0 == *p)).collect();
     if !others.is_empty() {
