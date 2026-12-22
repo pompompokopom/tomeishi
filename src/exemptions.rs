@@ -6,7 +6,7 @@ use crate::audit::types::{rule, split_lines, squash, Finding};
 use crate::auto::{now_secs, sha256_hex, state_dir};
 use crate::track::files::{lock, write_whole};
 use serde_json::Value;
-use crate::common::canonicalize_path;
+use crate::track::git::path_key;
 use once_cell::sync::Lazy;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -53,10 +53,6 @@ fn save_ledger(ledger: &BTreeMap<String, ExemptionEntry>) -> Result<(), String> 
     write_whole(&ledger_path(), &serde_json::to_string(ledger).map_err(|e| e.to_string())?)
 }
 
-fn path_key(path: &str) -> String {
-    canonicalize_path(path).unwrap_or_else(|_| path.replace('\\', "/").to_ascii_lowercase())
-}
-
 pub fn exemption_id(
     path: &str,
     rule: &str,
@@ -67,7 +63,7 @@ pub fn exemption_id(
 ) -> String {
     let source = [
         rule,
-        &path_key(path),
+        &path_key(path, ""), // 短い名前やリンク越しでも、編集前と完了前で同じ番号にする
         reason,
         target,
         context,
@@ -268,5 +264,25 @@ mod tests {
         assert_eq!(a.len(), 10);
         assert_ne!(a, b);
         assert_ne!(a, c);
+    }
+
+    #[test]
+    fn one_file_has_one_id_however_it_is_written() {
+        let id = |path: &str| exemption_id(path, "PY-EXC-01", "reason long enough", "f()", "", 0);
+        let here = std::env::current_dir().expect("作業フォルダ").join("e.py");
+        assert_eq!(id("e.py"), id(&here.to_string_lossy()));
+        assert_ne!(id("e.py"), id("other.py"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn links_do_not_change_the_id() {
+        let base = std::env::temp_dir().join(format!("tomeishi-link-{}", std::process::id()));
+        fs::create_dir_all(base.join("real")).expect("作成");
+        std::os::unix::fs::symlink(base.join("real"), base.join("link")).expect("リンク");
+        let id = |folder: &str| exemption_id(&base.join(folder).join("e.py").to_string_lossy(), "PY-EXC-01", "reason long enough", "f()", "", 0);
+        let same = id("real") == id("link");
+        fs::remove_dir_all(&base).expect("片付け");
+        assert!(same);
     }
 }
