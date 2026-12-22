@@ -24,7 +24,7 @@ It also asks before the agent weakens your checks: changed assertions, new lint-
 | Item | State |
 |---|---|
 | Windows | Tested |
-| Linux, macOS | Not tested yet |
+| Linux, macOS | Build and unit tests pass. Not yet tried inside a real agent |
 | Real Claude Code, Codex and Antigravity sessions on Windows | Basic blocking and confirmation checked. Sending work back at the end of a turn is tested with simulated input only |
 
 ## Download

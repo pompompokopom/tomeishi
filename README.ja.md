@@ -24,7 +24,7 @@ AIコーディングツール（Claude Code・Codex・Antigravity）用のhook�
 | 項目 | 状態 |
 |---|---|
 | Windows | テスト済み |
-| Linux・macOS | 未確認 |
+| Linux・macOS | ビルドと単体テストは確認済み。実際のツールでの使用は未確認 |
 | Windowsでの実際のClaude Code・Codex・Antigravity | 止める・確認する基本の動きを確認済み。作業の終わりの差し戻しは模擬の入力だけ |
 
 ## ダウンロード
