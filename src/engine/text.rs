@@ -25,6 +25,10 @@ rx! {
     FIND_LIMIT_RE = r"^-i?(?:name|path|regex|wholename)$";
     LS_ALL_RE = r"^-\w*[aA]";
     PRINTS_NAMES_RE = r"^[\u{e000}./]+$";
+    // 正規表現などで候補を並べた語。A|B|C の形で、パイプでつないだコマンドではない
+    CHOICES_RE = r"(?<![\w|$])\w+(?:\|\w+){2,}(?![\w|])";
+    // 本文から別のプログラムを起動し得る書き方
+    STARTS_RE = r"(?i)system|popen|spawn|exec|subprocess|process|shell\s*=|getoutput|getstatusoutput|check_|\brun\b|\bcall\b|\bqx\b|`|import_|importlib";
 }
 const STRING: &str = r#"(?:'([^'\\]*)'|"([^"\\]*)")"#;
 static CONCAT_RE: Table = Lazy::new(|| Rx::new(&format!(r"{STRING}\s*\+\s*{STRING}")));
@@ -92,6 +96,9 @@ pub fn without_speech(raw: &str, commands: &[Rc<Command>]) -> String {
             if let Some(form) = forms.iter().find(|f| word.chars().count() > 2 && text.contains(*f)) {
                 text = text.replacen(form, "''", 1);
             }
+        }
+        for body in cmd.stdin.iter().filter(|b| is_code(cmd.name()) && CHOICES_RE.is_match(&b.text) && !STARTS_RE.is_match(&b.text)) {
+            text = text.replacen(&body.text, &CHOICES_RE.replace(&body.text, |_| String::new()), 1);
         }
         let saves = matches!(cmd.name(), "cat" | "tee") && !cmd.writes.is_empty() && cmd.writes.iter().all(|w| DOCUMENT_RE.is_match(&w.text));
         for body in cmd.stdin.iter().filter(|b| !b.text.is_empty() && (saves || has_messages(cmd.name()))) {
@@ -182,4 +189,18 @@ pub fn shows_listed_secrets(commands: &[Rc<Command>]) -> bool {
         return false;
     }
     commands.iter().any(|c| listed_roots(c).iter().any(|root| c.cwds.iter().any(|cwd| !secrets_in(&fsutil::join(cwd, &native_path(root))).is_empty())))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn choices_are_told_from_programs_that_start_others() {
+        assert!(CHOICES_RE.is_match("re.compile(r'GIT|SHELL|NET')") && !CHOICES_RE.is_match("a | b | c") && !CHOICES_RE.is_match("x|y"));
+        assert!(!STARTS_RE.is_match("import re\nrows = re.findall(r'GIT|SHELL|NET', text)\nprint(len(rows))"));
+        for starts in ["s.run(c)", "from os import system as f", "os.popen(c)", "require('child_process')", "print `ls`;", "importlib.import_module(n)"] {
+            assert!(STARTS_RE.is_match(starts), "{starts}");
+        }
+    }
 }

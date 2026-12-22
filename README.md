@@ -60,6 +60,25 @@ Always pass the right `--client`. The agents stop an operation in different ways
 | Codex | JSON `deny` with exit code 0 | No prompt for hooks, so the operation is blocked until you send `[Allow <number>]`; valid once |
 | Antigravity | JSON `deny` with exit code 0 | Its own prompt (`force_ask`) |
 
+## Use it with your rule files
+
+Tomeishi works on its own, but it works best together with `CLAUDE.md` or `AGENTS.md`. Your rules shape how the agent behaves, and the hook stops it when it strays.
+
+Give this prompt to your agent to get a proposal that fits your rule file to Tomeishi. Change the file name to suit your tool.
+
+```text
+I use a hook called Tomeishi. Read its README (https://github.com/pompompokopom/tomeishi) and revise CLAUDE.md to fit it.
+
+- Do not restate in detail what the hook already blocks.
+- Focus on what the hook cannot judge: design policy, how to write tests, how to report.
+- Add: when blocked, do not try another way around it; explain the reason and ask.
+- Add: only a human may type [Allow <number>] to approve an exemption.
+- Do not guess rules that the README does not mention.
+- Do not delete existing content on your own; show me the proposed changes and reasons first.
+```
+
+Read the proposal before you accept it.
+
 ## Language
 
 Messages are in Japanese by default. Set an environment variable for English:
@@ -87,6 +106,95 @@ except Exception:
 ```
 
 The approval stops working when the code it covers changes. Some rules, such as hard-coded keys, cannot be exempted.
+
+## Rules
+
+- **Block**: refused before it runs or is written.
+- **Ask**: you are asked first. In Codex it is blocked until you send `[Allow <number>]`.
+- **Send back**: the agent is told to fix it at the end of the turn.
+- **Notify**: work stops until you have seen it, or you are told at the end.
+
+The code quality rules ignore problems that were already there and check only what the agent added. They are checked again at the end of the turn.
+
+### Commands, Git and packages
+
+| ID | Action | What it covers |
+|---|---|---|
+| `DEL-01` | Block | Forced recursive deletion |
+| `DEL-02` | Ask | Deleting files or folders |
+| `ENV-01` | Block | Printing all environment variables |
+| `ENV-02` | Block | Persistent environment or registry change |
+| `GIT-01` | Block | Force push |
+| `GIT-02` | Block | Direct push to the default branch |
+| `GIT-03` | Block | Discarding work with git reset --hard / clean |
+| `GIT-04` | Ask | Git push or remote change |
+| `GIT-05` | Ask | Discarding changes or rewriting Git history |
+| `LINK-01` | Block | Creating a symlink or junction |
+| `PKG-01` | Block | Installing packages globally |
+| `PKG-02` | Block | pip install outside a venv |
+| `PKG-03` | Ask | Adding or updating packages |
+| `PKG-04` | Ask | Adding packages to the venv |
+| `SHELL-01` | Block | Encoded PowerShell |
+| `SHELL-02` | Block | Redirecting to > nul in Bash |
+| `SYS-01` | Block | Formatting disks or killing processes |
+
+### Network and secrets
+
+| ID | Action | What it covers |
+|---|---|---|
+| `CRED-01` | Ask | Showing an auth token |
+| `NET-01` | Ask | Running downloaded content |
+| `NET-02` | Ask | Sending data out |
+| `NET-03` | Ask | Network access |
+| `NET-04` | Ask | Fetching an external URL |
+| `NET-05` | Ask | Access to a local or private IP |
+| `NET-06` | Block | Fetching a URL that is not http or https |
+| `NET-07` | Block | Access to a cloud metadata address |
+| `SEC-01` | Block | Access to a secret file (`.env`, private keys etc.) |
+| `SEC-02` | Ask | An operation that may read a secret file |
+
+### Protecting the hook, settings and tests
+
+| ID | Action | What it covers |
+|---|---|---|
+| `CHECK-CONF-01` | Ask | Changing test, linter or CI settings |
+| `GATE-01` | Block | Unreadable input, or a check that did not finish in time |
+| `GATE-02` | Block | Finding with no matching rule |
+| `LINT-OFF-01` | Ask | Adding comments that turn checks off |
+| `RULE-01` | Ask | Writing to a rule file (such as `CLAUDE.md`) or a Git settings file |
+| `SELF-01` | Block | Changing the hook or its settings |
+| `SELF-02` | Ask | A write that may touch the hook or its settings |
+| `SELF-03` | Block or ask | A command too complex to interpret |
+| `SELF-04` | Ask | Changing Git or agent settings and permissions |
+| `SELF-05` | Ask | Skipping Git hooks or signing |
+| `TEST-CAGE-01` | Block | Test changes by an agent assigned to implementation only |
+| `TEST-WEAK-01` | Ask | Deleting tests or weakening their checks |
+| `WATCH-01` | Notify | A hook or setting was modified |
+
+### Quality of the code written
+
+| ID | Action | What it covers |
+|---|---|---|
+| `GEN-SIZE-01` | Block | Too many lines |
+| `GEN-STUB-01` | Block | Unfinished-work marker |
+| `GO-01` | Send back | Failing Go checks or tests |
+| `NET-URL-01` | Block | Added external URL |
+| `PY-DYN-01` | Block | Dynamic call to a dangerous API |
+| `PY-DYN-02` | Ask | Dynamic access with an unknown target |
+| `PY-EXC-01` | Block | Swallowed exception |
+| `PY-EXEC-01` | Block | Dangerous API |
+| `PY-NAME-01` | Send back | Undefined name in Python (if ruff is installed) |
+| `PY-RISK-01` | Ask | API that can run or restore code |
+| `PY-STUB-01` | Block | Empty function |
+| `PY-SYNTAX-01` | Block | Python syntax error |
+| `SEC-KEY-01` | Block | Hard-coded key or token |
+| `TEST-01` | Send back | Failing Python tests |
+| `TEST-SKIP-01` | Block | Skipped or focused test |
+| `TS-01` | Send back | Failing TypeScript type checks or tests |
+| `WEB-CDN-01` | Block | Loading from an external CDN |
+| `WEB-EXC-01` | Block | empty catch |
+| `WEB-EXEC-01` | Block | Running a string as code |
+| `WEB-XSS-01` | Block | Raw HTML insertion |
 
 ## Limits
 

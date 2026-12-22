@@ -158,7 +158,8 @@ fn legacy_decision(views: &Views, cwd: &str) -> Found {
 }
 
 fn deny_reason(view: &str, tool_name: &str, venv_ok: bool) -> Option<&'static Label> {
-    if let Some((label, _)) = DENY_PATTERNS.iter().find(|(_, p)| p.is_match(view)) {
+    let acts = without_passed_env(view);
+    if let Some((label, _)) = DENY_PATTERNS.iter().find(|(_, p)| p.is_match(&acts)) {
         return Some(label);
     }
     let is_bash = tool_name == "Bash";

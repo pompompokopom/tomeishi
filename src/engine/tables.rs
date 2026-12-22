@@ -31,6 +31,10 @@ rx! {
     VENV_PIP_RE = r#"(?i)venv[\\/](?:scripts|bin)[\\/](?:python[\d.]*(?:\.exe)?["']?\s+-m\s+pip|pip[\d.]*(?:\.exe)?)\b|venv[\\/](?:scripts|bin)[\\/]activate\b.*&&\s*pip"#;
     // 版番号や使い方を表示するだけで、通信も変更もしない
     ABOUT_RE = r"(?im)\b(?:curl|wget|ssh|scp|nc|ncat|socat|npx|uvx|bunx)(?:\.exe)?[ \t]+(?:--version|--help|-V)[ \t]*(?=$|[;&|)])";
+    // 環境変数を env に写す書き方と、env を引き継ぐか、1つずつ読み書きするだけの使い方
+    ENV_COPY_RE = r"\benv\s*(?::\s*[\w\[\], ]{1,40})?=\s*(?:\{\s*\*\*\s*os\.environ\b|dict\(\s*os\.environ\b|os\.environ\.copy\(\s*\))";
+    ENV_USE_RE = r"\benv\s*=\s*env(?=\s*[,)])|\benv\s*=(?!=)|\benv\s*\[(?!\s*:)|\benv\.(?:get|pop|setdefault|update)\(";
+    ENV_WORD_RE = r"\benv\b";
     COMMIT_MSG_RE = r#"(\s-m\s*)("[^"]*"|'[^']*')"#;
 }
 
@@ -78,9 +82,27 @@ pub static ASK_PATTERNS: Labels = Lazy::new(|| {
     ])
 });
 
+/// 環境変数の写しを、起動するプログラムへ引き継ぐだけなら、写す部分を除いて返す。
+/// 表示や別名への代入など、ほかの使い方が1つでもあれば、そのまま返す。
+pub fn without_passed_env(view: &str) -> String {
+    let rest = ENV_COPY_RE.replace(view, |_| "env = 0".into());
+    let other_use = ENV_WORD_RE.is_match(&ENV_USE_RE.replace(&rest, |_| String::new()));
+    if other_use { view.to_string() } else { rest }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn passing_the_environment_on_is_not_printing_it() {
+        for good in ["env = {**os.environ, 'A': '1'}\nrun(['a'], env=env)", "env = dict(os.environ, A='1')\nenv['B'] = '2'\nrun(env=env, check=True)", "env: dict[str, str] = os.environ.copy()\nenv.pop('A')\nrun(env=env)"] {
+            assert!(!denied(&without_passed_env(good)), "{good}");
+        }
+        for bad in ["print(env)", "x = env", "print(f'{env}')", "for k in env: print(k)", "print(env.items())", "run(env=env)\nprint(os.environ)"] {
+            assert!(denied(&without_passed_env(&format!("env = {{**os.environ}}\n{bad}"))), "{bad}");
+        }
+    }
 
     fn denied(text: &str) -> bool {
         DENY_PATTERNS.iter().any(|(_, p)| p.is_match(text))
