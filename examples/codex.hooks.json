@@ -1,0 +1,17 @@
+{
+  "description": "Use a path without spaces and without quotes, so that it works in cmd, PowerShell and sh.",
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": ".*", "hooks": [{ "type": "command", "command": "/path/to/tomeishi pre-tool --client codex || exit 2", "commandWindows": "C:\\path\\to\\tomeishi.exe pre-tool --client codex", "timeout": 15 }] }
+    ],
+    "PostToolUse": [
+      { "matcher": ".*", "hooks": [{ "type": "command", "command": "/path/to/tomeishi post-tool --client codex", "commandWindows": "C:\\path\\to\\tomeishi.exe post-tool --client codex", "timeout": 30 }] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "/path/to/tomeishi prompt --client codex", "commandWindows": "C:\\path\\to\\tomeishi.exe prompt --client codex", "timeout": 10 }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "/path/to/tomeishi stop --client codex", "commandWindows": "C:\\path\\to\\tomeishi.exe stop --client codex", "timeout": 180 }] }
+    ]
+  }
+}

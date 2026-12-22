@@ -1,0 +1,16 @@
+{
+  "gate": {
+    "PreToolUse": [
+      { "matcher": "*", "hooks": [{ "type": "command", "command": "\"/path/to/tomeishi\" pre-tool --client antigravity || echo '{\"decision\":\"deny\",\"reason\":\"gate failed\"}'", "timeout": 15 }] }
+    ],
+    "PostToolUse": [
+      { "matcher": "*", "hooks": [{ "type": "command", "command": "\"/path/to/tomeishi\" post-tool --client antigravity", "timeout": 30 }] }
+    ],
+    "PreInvocation": [
+      { "type": "command", "command": "\"/path/to/tomeishi\" prompt --client antigravity", "timeout": 10 }
+    ],
+    "Stop": [
+      { "type": "command", "command": "\"/path/to/tomeishi\" stop --client antigravity", "timeout": 180 }
+    ]
+  }
+}

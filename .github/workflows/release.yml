@@ -1,0 +1,61 @@
+name: Release
+
+# Pushing a tag such as v0.1.0 builds the binaries and creates a draft release.
+# Nothing is public until you review the draft and publish it.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows-x64
+            file: tomeishi.exe
+          - os: ubuntu-latest
+            name: linux-x64
+            file: tomeishi
+          - os: macos-latest
+            name: macos-arm64
+            file: tomeishi
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo +stable test --locked
+      - run: cargo +stable build --locked --release
+      - name: Pack
+        shell: bash
+        run: |
+          folder="tomeishi-$TAG-${{ matrix.name }}"
+          mkdir "$folder"
+          cp "target/release/${{ matrix.file }}" README.md README.ja.md LICENSE NOTICE THIRD_PARTY_LICENSES.txt "$folder/"
+          cp -r examples licenses "$folder/"
+          tar -czf "$folder.tar.gz" "$folder"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: "*.tar.gz"
+
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - run: sha256sum *.tar.gz > SHA256SUMS.txt
+      - run: gh release create "$TAG" --draft --title "$TAG" --generate-notes *.tar.gz SHA256SUMS.txt

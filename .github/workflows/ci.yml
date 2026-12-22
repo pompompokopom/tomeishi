@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component clippy
+      - run: cargo +stable clippy --locked --all-targets -- -D warnings
+      - run: cargo +stable test --locked
+      - run: cargo +stable build --locked --release
+
+  end-to-end:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo +stable build --locked --release
+      - name: Hook flows in temporary repositories
+        working-directory: tests/e2e
+        shell: bash
+        run: |
+          python -B -X utf8 flow_rs.py rs
+          python -B -X utf8 clients_rs.py
+          python -B -X utf8 weaken_rs.py
+          python -B -X utf8 denials_rs.py
+          python -B -X utf8 lang_rs.py

@@ -1,0 +1,40 @@
+// src/engine/mod.rs
+//! シェルコマンドとツール入力の判定。Python 版（hooks の shell_*.py など）と同じ構成で移植したもの。
+
+pub mod budget;
+mod embed;
+pub mod expand;
+pub mod fsutil;
+pub mod gate;
+pub mod labels;
+mod mention;
+mod nested;
+mod nested_shell;
+pub mod nfkc;
+mod parse;
+mod parse_subst;
+pub mod paths;
+mod protect;
+mod py_effects;
+mod py_expr;
+mod py_atom;
+pub mod py_lex;
+mod py_text;
+pub mod py_names;
+pub mod py_parse;
+mod py_simple;
+pub mod py_tree;
+mod read;
+pub mod rx;
+mod rx_back;
+mod rx_parse;
+mod scope;
+mod tables;
+mod text;
+mod tokens;
+pub mod tools;
+pub mod track_info;
+mod verbs;
+mod walk;
+mod walk_vars;
+pub mod web;

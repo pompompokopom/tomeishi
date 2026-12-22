@@ -1,0 +1,8 @@
+Tomeishi
+Copyright 2026 ぽむ
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+src/engine/nfkc.rs contains a table generated from the Unicode Character
+Database (version 13.0.0, through Python's unicodedata module).
+Copyright (c) 1991-2023 Unicode, Inc. See licenses/LICENSE-UNICODE.

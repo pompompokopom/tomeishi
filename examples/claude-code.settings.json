@@ -1,0 +1,24 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "*", "hooks": [{ "type": "command", "command": "\"/path/to/tomeishi\" pre-tool --client claude || exit 2", "timeout": 15 }] }
+    ],
+    "PostToolUse": [
+      { "matcher": "*", "hooks": [{ "type": "command", "command": "\"/path/to/tomeishi\" post-tool --client claude", "timeout": 30 }] }
+    ],
+    "PostToolUseFailure": [
+      { "matcher": "*", "hooks": [{ "type": "command", "command": "\"/path/to/tomeishi\" post-tool --client claude", "timeout": 30 }] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "\"/path/to/tomeishi\" prompt --client claude", "timeout": 10 }] }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "\"/path/to/tomeishi\" stop --client claude", "timeout": 180 },
+          { "type": "command", "command": "\"/path/to/tomeishi\" auto stop", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}
