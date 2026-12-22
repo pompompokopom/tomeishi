@@ -1,4 +1,5 @@
-Third-party software included in the Tomeishi binaries.
+Third-party software that is included in the Tomeishi binaries or used to build them.
+Some of it is used only on certain operating systems.
 
 ==============================================================================
 aho-corasick 1.1.5  (Unlicense OR MIT)

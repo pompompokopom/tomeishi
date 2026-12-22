@@ -185,12 +185,16 @@ mod tests {
             assert!(!is_reachable(path), "{path}");
         }
         let here = env::current_dir().expect("作業フォルダ").to_string_lossy().into_owned();
-        assert!(is_reachable(&here) && is_reachable(&format!(r"\\?\{here}")) && is_reachable("a/b"));
+        assert!(is_reachable(&here) && is_reachable("a/b"));
+        if cfg!(windows) {
+            assert!(is_reachable(&format!(r"\\?\{here}")));
+        }
     }
 
     #[test]
     fn joins_like_ntpath() {
-        assert_eq!(join("D:/a", "b"), "D:/a\\b");
+        // 区切り文字は、動かしている OS のもの
+        assert_eq!(join("D:/a", "b"), if cfg!(windows) { "D:/a\\b" } else { "D:/a/b" });
         assert_eq!(join("D:/a", "/b"), "D:/b");
         assert_eq!(join("D:/a", "c:/b"), "c:/b");
     }
