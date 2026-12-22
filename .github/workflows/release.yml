@@ -37,11 +37,18 @@ jobs:
           mkdir "$folder"
           cp "target/release/${{ matrix.file }}" README.md README.ja.md LICENSE NOTICE THIRD_PARTY_LICENSES.txt "$folder/"
           cp -r examples licenses "$folder/"
-          tar -czf "$folder.tar.gz" "$folder"
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z a "$folder.zip" "$folder"
+          else
+            tar -czf "$folder.tar.gz" "$folder"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}
-          path: "*.tar.gz"
+          if-no-files-found: error
+          path: |
+            *.zip
+            *.tar.gz
 
   draft:
     needs: build
@@ -54,5 +61,5 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
-      - run: sha256sum *.tar.gz > SHA256SUMS.txt
-      - run: gh release create "$TAG" --draft --title "$TAG" --generate-notes *.tar.gz SHA256SUMS.txt
+      - run: sha256sum *.zip *.tar.gz > SHA256SUMS.txt
+      - run: gh release create "$TAG" --draft --title "$TAG" --generate-notes *.zip *.tar.gz SHA256SUMS.txt

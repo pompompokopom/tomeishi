@@ -27,9 +27,32 @@ AIコーディングツール（Claude Code・Codex・Antigravity）用のhook�
 | Linux・macOS | 未確認 |
 | Windowsでの実際のClaude Code・Codex・Antigravity | 止める・確認する基本の動きを確認済み。作業の終わりの差し戻しは模擬の入力だけ |
 
+## ダウンロード
+
+[Releases](https://github.com/pompompokopom/tomeishi/releases) から、OSに合うファイルをダウンロードして展開します。
+
+| OS | ファイル |
+|---|---|
+| Windows（64ビット） | `tomeishi-<版>-windows-x64.zip` |
+| Linux（64ビット） | `tomeishi-<版>-linux-x64.tar.gz` |
+
+macOS用はありません。[自分でビルド](#ビルド)してください。Linuxで起動しない場合も、同じ方法を試してください。
+
+展開したら、`tomeishi.exe`（Linuxでは `tomeishi`）を、動かさない場所に置きます。ダブルクリックで使うものではありません。次は[設定](#設定)に進んでください。
+
+**Windowsの警告について**：署名のないプログラムなので、「WindowsによってPCが保護されました」と表示されることがあります。配布ファイルは、このリポジトリのコードからGitHub Actionsでビルドしています。気になる場合は、自分でビルドしてください。
+
+ファイルが壊れていないかは、次の値が `SHA256SUMS.txt` と同じかどうかで確かめられます（大文字と小文字の違いは無視します）。
+
+```powershell
+Get-FileHash .\tomeishi-<版>-windows-x64.zip
+```
+
+シェルで行われた変更の追跡には、実行時にGitを使います。Gitの管理外では、その変更を「未検査」と表示します。
+
 ## ビルド
 
-Rust 1.89以降が必要です。シェルで行われた変更の追跡には、実行時にGitを使います。Gitの管理外では、その変更を「未検査」と表示します。
+自分でビルドする場合は、Rust 1.89以降が必要です。
 
 ```bash
 cargo build --release

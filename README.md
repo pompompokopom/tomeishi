@@ -27,9 +27,32 @@ It also asks before the agent weakens your checks: changed assertions, new lint-
 | Linux, macOS | Not tested yet |
 | Real Claude Code, Codex and Antigravity sessions on Windows | Basic blocking and confirmation checked. Sending work back at the end of a turn is tested with simulated input only |
 
+## Download
+
+Download the file for your system from [Releases](https://github.com/pompompokopom/tomeishi/releases) and unpack it.
+
+| System | File |
+|---|---|
+| Windows (64-bit) | `tomeishi-<version>-windows-x64.zip` |
+| Linux (64-bit) | `tomeishi-<version>-linux-x64.tar.gz` |
+
+There is no macOS file, so [build it yourself](#build). Do the same if the Linux file does not start on your system.
+
+Put `tomeishi.exe` (`tomeishi` on Linux) in a place where it can stay. It is not a program to double-click. Then go to [Set up](#set-up).
+
+**Windows warning:** the program is not signed, so you may see "Windows protected your PC". The files are built from the code in this repository by GitHub Actions. If you would rather not trust them, build it yourself.
+
+To check that the download is intact, compare this value with `SHA256SUMS.txt`, ignoring upper and lower case:
+
+```powershell
+Get-FileHash .\tomeishi-<version>-windows-x64.zip
+```
+
+Git is used at run time to track changes made through the shell; outside a Git repository, those changes are reported as not checked.
+
 ## Build
 
-Requires Rust 1.89 or later. Git is used at run time to track changes made through the shell; outside a Git repository, those changes are reported as not checked.
+Building it yourself requires Rust 1.89 or later.
 
 ```bash
 cargo build --release
